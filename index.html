@@ -1465,7 +1465,7 @@ const PONTES=['https://munizflix-ponte.munizflix.workers.dev','https://munizflix
 const resDe=l=>(l||[]).map(r=>({off:!!r.off,txt:[r.url,...(r.urls||[])].filter(Boolean).join('\n'),user:r.user||'',pass:r.pass||'',name:r.name||'',exp:r.exp||'',cost:r.cost??''}))
 function svDe(g){const si=g.server_info||{}
  return[{main:true,k:-1,txt:(g.servers||[]).join('\n'),user:g.username||'',pass:g.password||'',name:si.name||'',exp:si.exp||'',cost:si.cost??'',res:resDe(si.res)},
-  ...(g.extra||[]).map((x,k)=>({k,off:!!x.off,txt:[x.url,...(x.urls||[])].filter(Boolean).join('\n'),user:x.user||'',pass:x.pass||'',name:x.name||'',exp:x.exp||'',cost:x.cost??'',res:resDe(x.res)})),
+  ...(g.extra||[]).map((x,k)=>({k,off:!!x.off,canais:!!x.canais,txt:[x.url,...(x.urls||[])].filter(Boolean).join('\n'),user:x.user||'',pass:x.pass||'',name:x.name||'',exp:x.exp||'',cost:x.cost??'',res:resDe(x.res)})),
   /* fora = reserva de OUTRO fornecedor (app_config.reserves, ex.: P2 LIVE): catálogo próprio, o app acha o título pelo nome e ano. Entra por último. */
   ...(g.reserves||[]).map((x,k)=>({fora:true,k,keep:x,off:!!x.off,txt:[x.url,...(x.urls||[])].filter(Boolean).join('\n'),user:x.user||'',pass:x.pass||'',name:x.name||'',exp:x.exp||'',cost:x.cost??'',res:[]}))]}
 /** posição onde entra um servidor novo (antes das reservas de outro fornecedor) */
@@ -1512,7 +1512,8 @@ function ajServidor(g){
    <button class="btn sm" style="margin-top:10px" onclick="(SV[${i}].res=SV[${i}].res||[]).push({txt:'',user:'',pass:'',name:'',exp:'',cost:''});render()">${ic('plus',15)}Adicionar login reserva</button>`}
  const card=(x,i)=>{const[c,t]=svSelo(x.exp),novo=x.k<0&&!x.main
    return `<div class="sv ${x.off?'svoff':c}">
-   <div class="svh"><span class="svi">${ic(x.fora?'users':'signal',20)}</span><div class="svt"><input class="pnm" value="${esc(x.name)}" placeholder="${x.main?'Nome (ex.: servidor principal)':x.fora?'Nome (ex.: P2 LIVE)':'Nome (ex.: AURA TV+)'}" maxlength="40" oninput="SV[${i}].name=this.value" aria-label="Nome do ${x.fora?'servidor reserva':'servidor '+(i+1)}"><small>${x.fora?'Reserva · catálogo próprio · entra por último':'Servidor '+(i+1)+' · '+(x.main?'principal (sempre ligado)':'soma ao catálogo')}</small></div><span class="tag ${x.off?'':c}">${x.off?'desligado':t}</span></div>
+   <div class="svh"><span class="svi">${ic(x.fora?'users':'signal',20)}</span><div class="svt"><input class="pnm" value="${esc(x.name)}" placeholder="${x.main?'Nome (ex.: servidor principal)':x.fora?'Nome (ex.: P2 LIVE)':'Nome (ex.: AURA TV+)'}" maxlength="40" oninput="SV[${i}].name=this.value" aria-label="Nome do ${x.fora?'servidor reserva':'servidor '+(i+1)}"><small>${x.fora?'Reserva · catálogo próprio · entra por último':'Servidor '+(i+1)+' · '+(x.main?'principal (sempre ligado)':x.canais?'só canais ao vivo':'soma ao catálogo')}</small></div><span class="tag ${x.off?'':c}">${x.off?'desligado':t}</span></div>
+   ${x.main||x.fora?'':`<div class="svsw" style="margin-bottom:8px">${chave(!!x.canais,`SV[${i}].canais=${!x.canais}`,'Usar este servidor só para os canais ao vivo')}<small>${x.canais?'Só canais: entra no catálogo com os canais ao vivo e o app <b>não pede</b> os filmes e as séries dele (a lista abre mais rápido).':'Só canais: ligue para somar apenas os canais ao vivo e não carregar os filmes/séries deste servidor.'}</small></div>`}
    ${x.main?'':`<div class="svsw">${chave(!x.off,`SV[${i}].off=${!x.off}`,'Ligar ou desligar '+esc(x.name||'servidor'))}<small>${x.off?(x.fora?'O app não procura filmes nesta reserva.':'O app não usa este servidor (nem o catálogo dele). Login e senha ficam guardados.'):''}</small></div>`}
    <div class="svf"><label class="f">Vencimento<input class="field" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${dataDe(x.exp)}" oninput="this.value=mdata(this.value)" onchange="SV[${i}].exp=dataIn(this);render()"></label>
     <label class="f">Por renovação<span class="money"><i>R$</i><input class="field" type="number" min="0" step="0.01" value="${esc(x.cost)}" placeholder="0,00" oninput="SV[${i}].cost=this.value"></span></label></div>
@@ -1639,10 +1640,10 @@ async function salvarServidor(){
    if(r.name.trim())o.name=r.name.trim();if(r.exp)o.exp=r.exp;if(r.cost!==''&&r.cost!=null)o.cost=Math.max(0,Number(r.cost)||0);if(r.off)o.off=true;res.push(o)}
   if(x.fora){const o={...(x.keep||{}),url:urls[0],user:x.user.trim(),pass:x.pass};delete o.urls;delete o.name;delete o.exp;delete o.cost;delete o.off
    if(urls.length>1)o.urls=urls.slice(1);if(x.name.trim())o.name=x.name.trim();if(x.exp)o.exp=x.exp;if(c!==undefined)o.cost=c;if(x.off)o.off=true;rv.push(o);continue}
-  ls.push({main:!!x.main,urls,user:x.user.trim(),pass:x.pass,name:x.name.trim()||undefined,exp:x.exp||undefined,cost:c,res,off:!!x.off})}
+  ls.push({main:!!x.main,urls,user:x.user.trim(),pass:x.pass,name:x.name.trim()||undefined,exp:x.exp||undefined,cost:c,res,off:!!x.off,canais:!!x.canais})}
  const[m,...ex]=ls
  const extra=ex.map(x=>{const o={url:x.urls[0],user:x.user,pass:x.pass};if(x.urls.length>1)o.urls=x.urls.slice(1)
-  if(x.name)o.name=x.name;if(x.exp)o.exp=x.exp;if(x.cost!==undefined)o.cost=x.cost;if(x.res.length)o.res=x.res;if(x.off)o.off=true;return o})
+  if(x.name)o.name=x.name;if(x.exp)o.exp=x.exp;if(x.cost!==undefined)o.cost=x.cost;if(x.res.length)o.res=x.res;if(x.off)o.off=true;if(x.canais)o.canais=true;return o})
  const server_info={};if(m.name)server_info.name=m.name;if(m.exp)server_info.exp=m.exp;if(m.cost!==undefined)server_info.cost=m.cost;if(m.res.length)server_info.res=m.res
  if(!await confirmar({t:'Salvar '+pl(ls.length,'servidor','servidores')+(rv.length?' e '+pl(rv.length,'reserva','reservas'):'')+'?',m:'Todos os aparelhos passam a usar estes dados na próxima vez que abrirem o app. Se algo estiver errado, ninguém consegue assistir.',ok:'Salvar servidores',icone:'signal'}))return
  // login/endereço da reserva de fora mudou: a lista de títulos dela precisa ser montada de novo
