@@ -1427,8 +1427,8 @@ function ajPlanos(){if(!PP)PP=ppDe()
   <div class="svsw" style="margin-bottom:10px">${swc(pr.on,'PP.promo.on=!PP.promo.on;ppMuda();render()','Promoção ligada')}<span class="tag ${pc}">${pt}</span></div>
   ${pr.on?`<label class="f">Título<input class="field" maxlength="60" value="${esc(pr.title)}" placeholder="Ex.: Black Friday: 1 ano com 30% off" oninput="PP.promo.title=this.value;ppMuda()"></label>
   <label class="f" style="margin-top:12px">Texto<input class="field" maxlength="140" value="${esc(pr.text)}" placeholder="Ex.: Só até domingo. Pague pelo Pix aqui no app." oninput="PP.promo.text=this.value;ppMuda()"></label>
-  <div class="grid2" style="margin-top:12px"><label class="f">Começa em (vazio = agora)<input class="field" type="date" value="${esc(pr.from)}" onchange="PP.promo.from=this.value;ppMuda();render()"></label>
-   <label class="f">Termina em (vazio = sem fim)<input class="field" type="date" value="${esc(pr.until)}" onchange="PP.promo.until=this.value;ppMuda();render()"></label></div>
+  <div class="grid2" style="margin-top:12px"><label class="f">Começa em (vazio = agora)<input class="field" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${dataDe(pr.from)}" oninput="this.value=mdata(this.value)" onchange="PP.promo.from=dataIn(this);ppMuda();render()"></label>
+   <label class="f">Termina em (vazio = sem fim)<input class="field" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${dataDe(pr.until)}" oninput="this.value=mdata(this.value)" onchange="PP.promo.until=dataIn(this);ppMuda();render()"></label></div>
   <div class="chips" style="margin-top:8px">${[[2,'Este fim de semana'],[7,'7 dias'],[15,'15 dias'],[30,'30 dias']].map(([n,t])=>`<button type="button" class="chipb" onclick="PP.promo.from=hojeIso();PP.promo.until=isoDia(Date.now()+${n}*864e5);ppMuda();render()">${t}</button>`).join('')}</div>`:''}
  </section>
  <div class="bxf ppbar"><span class="h">Nada muda no app até você salvar. Depois de salvo, vale para todos na próxima vez que abrirem Minha assinatura.</span>
@@ -1473,6 +1473,18 @@ const fimSrv=()=>{const k=SV.findIndex(x=>x.fora);return k<0?SV.length:k}
 const dLoc=s=>new Date(s+'T00:00:00')
 const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')
 const dBR=s=>s?dLoc(s).toLocaleDateString('pt-BR'):'—'
+/* Data digitada à mão em dd/mm/aaaa. O campo type=date do navegador não deixa digitar o ano
+   (o dono reclamou em 2026-12-09): aqui ele digita os 8 números e o ponto entra sozinho. */
+const mdata=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,8)
+ return d.length>4?d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4):d.length>2?d.slice(0,2)+'/'+d.slice(2):d}
+/** dd/mm/aaaa digitado -> aaaa-mm-dd ('' se ainda está incompleto, 'bug' se a data não existe) */
+const isoDe=t=>{const d=String(t||'').replace(/\D/g,'');if(d.length!==8)return ''
+ const a=+d.slice(4),m=+d.slice(2,4),dia=+d.slice(0,2),dt=new Date(a,m-1,dia)
+ return dt.getFullYear()===a&&dt.getMonth()===m-1&&dt.getDate()===dia?a+'-'+d.slice(2,4)+'-'+d.slice(0,2):'bug'}
+/** aaaa-mm-dd -> dd/mm/aaaa (para mostrar no campo) */
+const dataDe=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?m[3]+'/'+m[2]+'/'+m[1]:''}
+/** lê o campo de data: avisa se a data não existe e devolve '' */
+function dataIn(el){const v=isoDe(el.value);if(v==='bug'){toast('Essa data não existe',true);el.value='';return''}return v}
 /** dias até o vencimento (data sem hora, como na loja: hoje 17/11 e vence 16/12 = 29 dias) */
 const diasSrv=s=>{if(!s)return null;const h=new Date();h.setHours(0,0,0,0);return Math.round((dLoc(s)-h)/864e5)}
 function svSelo(exp){const d=diasSrv(exp)
@@ -1491,7 +1503,7 @@ function ajServidor(g){
    ${l.map((r,j)=>{const[c,t]=svSelo(r.exp);return `<div class="svr${r.off?' svoff':''}" style="border:1px solid var(--line2);border-radius:12px;padding:10px;margin-top:10px">
      <div class="svsw" style="margin-bottom:8px">${chave(!r.off,`SV[${i}].res[${j}].off=${!r.off}`,'Ligar ou desligar o login reserva '+(j+1))}<small>${r.off?'O app não usa este login.':''}</small></div>
      <div class="grid2"><label class="f">Nome<input class="field" value="${esc(r.name)}" placeholder="Ex.: ${esc(x.name||'Servidor')} 2" maxlength="40" oninput="SV[${i}].res[${j}].name=this.value"></label>
-     <label class="f">Vencimento · <span class="tag ${c}">${t}</span><input class="field" type="date" value="${esc(r.exp)}" onchange="SV[${i}].res[${j}].exp=this.value;render()"></label>
+     <label class="f">Vencimento · <span class="tag ${c}">${t}</span><input class="field" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${dataDe(r.exp)}" oninput="this.value=mdata(this.value)" onchange="SV[${i}].res[${j}].exp=dataIn(this);render()"></label>
      <label class="f">Usuário<input class="field" value="${esc(r.user)}" oninput="SV[${i}].res[${j}].user=this.value" autocomplete="off"></label>
      <label class="f">Senha<span class="pw"><input class="field" id="svr${i}_${j}" type="password" value="${esc(r.pass)}" oninput="SV[${i}].res[${j}].pass=this.value" autocomplete="new-password">${olho('svr'+i+'_'+j)}</span></label></div>
      <label class="f" style="margin-top:8px">Endereço(s), um por linha (vazio = os mesmos do servidor)<textarea class="field" rows="2" placeholder="http://..." oninput="SV[${i}].res[${j}].txt=this.value">${esc(r.txt)}</textarea></label>
@@ -1502,7 +1514,7 @@ function ajServidor(g){
    return `<div class="sv ${x.off?'svoff':c}">
    <div class="svh"><span class="svi">${ic(x.fora?'users':'signal',20)}</span><div class="svt"><input class="pnm" value="${esc(x.name)}" placeholder="${x.main?'Nome (ex.: servidor principal)':x.fora?'Nome (ex.: P2 LIVE)':'Nome (ex.: AURA TV+)'}" maxlength="40" oninput="SV[${i}].name=this.value" aria-label="Nome do ${x.fora?'servidor reserva':'servidor '+(i+1)}"><small>${x.fora?'Reserva · catálogo próprio · entra por último':'Servidor '+(i+1)+' · '+(x.main?'principal (sempre ligado)':'soma ao catálogo')}</small></div><span class="tag ${x.off?'':c}">${x.off?'desligado':t}</span></div>
    ${x.main?'':`<div class="svsw">${chave(!x.off,`SV[${i}].off=${!x.off}`,'Ligar ou desligar '+esc(x.name||'servidor'))}<small>${x.off?(x.fora?'O app não procura filmes nesta reserva.':'O app não usa este servidor (nem o catálogo dele). Login e senha ficam guardados.'):''}</small></div>`}
-   <div class="svf"><label class="f">Vencimento<input class="field" type="date" value="${esc(x.exp)}" onchange="SV[${i}].exp=this.value;render()"></label>
+   <div class="svf"><label class="f">Vencimento<input class="field" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${dataDe(x.exp)}" oninput="this.value=mdata(this.value)" onchange="SV[${i}].exp=dataIn(this);render()"></label>
     <label class="f">Por renovação<span class="money"><i>R$</i><input class="field" type="number" min="0" step="0.01" value="${esc(x.cost)}" placeholder="0,00" oninput="SV[${i}].cost=this.value"></span></label></div>
    <div class="svb"><button class="btn ok sm" onclick="renovei(${i})">${ic('refresh',15)}Renovei +30 dias</button><button class="btn sm" onclick="conferirSrv(${i})" id="svc${i}">${ic('search',15)}Conferir no servidor</button></div>
    <p class="h svn">A nova validade conta a partir do vencimento atual. Vencido volta a valer a partir de hoje.</p>
@@ -1719,8 +1731,8 @@ function fcDraw(){
    return `<button type="button" class="opt${!fc.manual&&fc.m===x.m?' on':''}" data-m="${x.m}" onclick="fcSet(${x.m})"><b>${mesesTxt(x.m)}</b><small>${brl(pr)}${x.m>1?' · '+brl(pr/x.m)+'/mês':''}</small><small>até ${dt(venceEm(Date.now(),x.m*DIAS_MES))}</small></button>`}).join('')}</div>
   <div class="vencp" id="fcPrev"></div>
   <button type="button" class="lnk" style="margin-top:10px" onclick="fcManual()">Prefiro escolher a data na mão</button>
-  <label class="f hide" id="fEw" style="margin-top:10px">Vencimento<input class="field" id="fE" type="date" value="${esc(fc.data)}" onchange="fc.data=this.value;fcPrev()"></label>`
-  :`<label class="f" style="margin-top:12px">Vencimento (correção)<input class="field" id="fE" type="date" value="${esc(fc.data)}" onchange="fc.data=this.value"><small style="display:block;margin-top:4px;font-size:11px;color:#8e87a8">Aqui você corrige a data. Para somar período e registrar o pagamento, use “Renovar” na ficha do cliente.</small></label>`}
+  <label class="f hide" id="fEw" style="margin-top:10px">Vencimento<input class="field" id="fE" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${dataDe(fc.data)}" oninput="this.value=mdata(this.value)" onchange="fc.data=dataIn(this);fcPrev()"></label>`
+  :`<label class="f" style="margin-top:12px">Vencimento (correção)<input class="field" id="fE" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${dataDe(fc.data)}" oninput="this.value=mdata(this.value)" onchange="fc.data=dataIn(this)"><small style="display:block;margin-top:4px;font-size:11px;color:#8e87a8">Aqui você corrige a data. Para somar período e registrar o pagamento, use “Renovar” na ficha do cliente.</small></label>`}
   <div class="fishrow" style="margin-top:14px"><span class="fishic">🐟</span><div><b>Peixe (isento de pagamento)</b><small>Para família e amigos: não paga, não vence, telas sem limite.</small></div>${swc(!!fc.peixe,"fc.peixe=!fc.peixe;this.classList.toggle('on',fc.peixe);this.setAttribute('aria-checked',fc.peixe);this.querySelector('span').textContent=fc.peixe?'Ligado':'Desligado';fcPrev()",'Cliente Peixe')}</div>
   <label class="f" style="margin-top:12px">Observação<input class="field" id="fO" value="${esc(fc.obs)}" maxlength="120" oninput="fc.obs=this.value"></label>
   <div class="drow"><button class="btn" onclick="fechar()">Cancelar</button><button class="btn pri" id="fS">${novo?'Criar cliente':'Salvar'}</button></div>`)
@@ -1831,7 +1843,7 @@ function rnDraw(){const c=D.clients.find(x=>x.id===rn.id),d=days(c.expires_at),p
   <div class="opts" id="rnPer" style="grid-template-columns:repeat(2,minmax(0,1fr))">${per.map(x=>{const pr=precoPeriodo(precoDe(c),x.m,x.off)
    return `<button type="button" class="opt${!rn.data&&rn.m===x.m?' on':''}" data-m="${x.m}" onclick="rnSet(${x.m})"><b>${mesesTxt(x.m)}</b><small>${brl(pr)}${x.m>1?' · '+brl(pr/x.m)+'/mês':''}</small><small>até ${dt(venceEm(baseDe(c),x.m*DIAS_MES))}</small></button>`}).join('')}</div>
   <label class="f" style="margin-top:14px">Valor recebido (R$)<input class="field" id="rnV" type="number" min="0" step="0.01" value="${rn.valor}" oninput="rn.valor=this.value"><small style="display:block;margin-top:4px;font-size:11px;color:#8e87a8">Entra no Financeiro como pagamento. Deixe 0 se foi cortesia.</small></label>
-  <label class="f" style="margin-top:12px">Ou escolha a data na mão<input class="field" type="date" value="${rn.data}" onchange="rn.data=this.value;rnDraw()"></label>
+  <label class="f" style="margin-top:12px">Ou escolha a data na mão<input class="field" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${dataDe(rn.data)}" oninput="this.value=mdata(this.value)" onchange="rn.data=dataIn(this);rnDraw()"></label>
   <div class="vencp" id="rnPrev"></div>
   <div class="drow"><button class="btn" onclick="fechar()">Cancelar</button><button class="btn pri" onclick="rnOk()">Renovar até ${dt(alvo)}</button></div>`)
  rnPrev()}
